@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>Libro Digital e Interactivo de Talleres Euromaster</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <!-- Cargamos Leaflet para el mapa interactivo -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body { margin: 0; padding: 0; font-family: 'Segoe UI', Arial, sans-serif; background-color: #f4f6f8; color: #2d3748; }
+        .header { background-color: #0f4c81; color: white; padding: 25px; text-align: center; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .header h1 { margin: 0; font-size: 24px; letter-spacing: 0.5px; }
+        .header p { margin: 5px 0 0 0; font-size: 14px; opacity: 0.9; }
+        .main-container { max-width: 1200px; margin: 20px auto; padding: 0 15px; }
+        
+        .controls-panel { background: white; padding: 15px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 20px; display: flex; align-items: center; gap: 15px; }
+        .controls-panel label { font-weight: bold; color: #0f4c81; font-size: 15px; }
+        .select-dropdown { padding: 10px 15px; font-size: 14px; border-radius: 6px; border: 2px solid #0f4c81; background-color: white; color: #2d3748; font-weight: bold; cursor: pointer; min-width: 200px; outline: none; }
+        .select-dropdown:focus { border-color: #ffbc00; }
+
+        #map-box { width: 100%; height: 480px; border-radius: 8px; border: 1px solid #e2e8f0; margin-bottom: 20px; background-color: #e5e9f0; }
+        
+        .province-section { margin-bottom: 30px; }
+        .province-title { font-size: 18px; color: #0f4c81; border-left: 5px solid #ffbc00; padding-left: 10px; margin-bottom: 15px; font-weight: bold; text-transform: uppercase; background: #e2e8f0; padding-top: 8px; padding-bottom: 8px; border-radius: 0 4px 4px 0; }
+        .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 20px; }
+        
+        .card { background: white; border-radius: 8px; box-shadow: 0 4px 6px rgba(0,0,0,0.03); padding: 16px; border: 1px solid #e2e8f0; line-height: 1.45; position: relative; transition: all 0.2s; }
+        .card:hover { transform: translateY(-2px); box-shadow: 0 6px 12px rgba(0,0,0,0.08); }
+        .card-header { border-bottom: 2px solid #edf2f7; padding-bottom: 8px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .card-title { font-size: 14px; color: #1a202c; font-weight: bold; }
+        .card-code { font-size: 11px; color: #ffbc00; background: #1a202c; padding: 2px 6px; border-radius: 4px; font-weight: bold; }
+        
+        .info-label { font-size: 11px; color: #718096; text-transform: uppercase; margin-top: 8px; margin-bottom: 2px; font-weight: bold; }
+        .info-value { font-size: 13px; color: #2d3748; }
+        
+        .links-container { display: flex; gap: 10px; margin-top: 5px; }
+        .map-link { font-size: 12px; font-weight: bold; text-decoration: none; padding: 5px 10px; border-radius: 4px; border: 1px solid #e2e8f0; background: #f8fafc; color: #2d3748; display: inline-flex; align-items: center; gap: 5px; transition: background 0.2s; }
+        .map-link:hover { background: #edf2f7; border-color: #cbd5e1; }
+        
+        .badge { display: inline-block; padding: 3px 7px; border-radius: 4px; font-size: 11px; font-weight: bold; color: white; margin-right: 4px; margin-top: 4px; }
+        .badge-si { background-color: #48bb78; }
+        .badge-no { background-color: #e53e3e; }
+        .badge-tipo { background-color: #3182ce; }
+        .badge-pdte { background-color: #ecc94b; color: #2d3748; }
+        
+        .leaflet-popup-content-wrapper { border-radius: 8px; padding: 0; width: 280px; }
+        .leaflet-popup-content { margin: 12px; font-size: 13px; line-height: 1.4; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h1>Guía Digital de Talleres Euromaster - Área 3</h1>
+    <p>Filtrado por provincias, responsables actualizados y accesos directos a Google Maps y Buscador</p>
+</div>
+
+<div class="main-container">
+    <div class="controls-panel">
+        <label for="provincia-select">📍 Selecciona Provincia de Trabajo:</label>
+        <select id="provincia-select" class="select-dropdown" onchange="filtrarProvincia()">
+            <option value="TODAS">-- Ver Todas --</option>
+        </select>
+    </div>
+
+    <div id="map-box"></div>
+    <div id="lista-fichas"></div>
+</div>
+
+<script>
+    // Base de datos de tus 42 talleres ordenada alfabéticamente por provincia
+    var workshops = [
+        {"pdv": "Y15302", "nombre": "Pneumatics Unio", "provincia": "ANDORRA", "poblacion": "Andorra", "direccion": "Avd. Tarragona 97", "telf": "376829220", "correo": "info@neumaunio.com", "responsable": "Xavi Marin", "tipo": "VL", "renting": "SI", "smr": "NO", "moto": "NO", "lat": 42.50454, "lng": 1.52272},
+        {"pdv": "Y15401", "nombre": "ESTACIO I PNEUMATICS PIRINEU, S.A.", "provincia": "ANDORRA", "poblacion": "Andorra", "direccion": "AVDA. DE SALOU, 96", "telf": "376720105", "correo": "pneumaticspirineu@andorra.ad", "responsable": "Edgar / Mercè", "tipo": "VL", "renting": "SI", "smr": "NO", "moto": "NO", "lat": 42.49491, "lng": 1.50323},
+        {"pdv": "Y15402", "nombre": "ESTACIO I PNEUMATICS PIRINEU, S.A.", "provincia": "ANDORRA", "poblacion": "Andorra", "direccion": "P.I. BORDA DEL GERMA-N 29-30", "telf": "376723777", "correo": "pneumaticspirineu@andorra.ad", "responsable": "Edgar / Mercè", "tipo": "Mixto", "renting": "SI", "smr": "NO", "moto": "NO", "lat": 42.45413, "lng": 1.48521},
+        {"pdv": "Y04701", "nombre": "Neumaticos Sant Celoni", "provincia": "BARCELONA", "poblacion": "Sant Celoni", "direccion": "Carretera C-35 km 56,600", "telf": "938671401", "correo": "santceloni@pneumaticsanchez.es", "responsable": "Carlos / Montse", "tipo": "Mixto", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 41.68925, "lng": 2.4993},
+        {"pdv": "Y04703", "nombre": "Neumaticos Sant Celoni", "provincia": "BARCELONA", "poblacion": "Santa Maria de Palautordera", "direccion": "Ctra. Nova de Sant Celoni, 66-68 Pol. Ind. Santa Maria Park", "telf": "938483187", "correo": "neumaticspalautordera@gmail.com", "responsable": "Jordi Rovira", "tipo": "VL", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 41.69365, "lng": 2.45427},
+        {"pdv": "Y05002", "nombre": "Pneumatics Sanchez", "provincia": "BARCELONA", "poblacion": "Pineda de Mar", "direccion": "C/ Garbi, 148", "telf": "937626315", "correo": "pineda@pneumaticsanchez.es", "responsable": "Rafael Sanchez Sierra", "tipo": "Mixto", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 41.62365, "lng": 2.67382},
+        {"pdv": "Y13101", "nombre": "Pneumatics Mataro", "provincia": "BARCELONA", "poblacion": "Mataro", "direccion": "C/ Batista i Roca 52, baixos 1ª", "telf": "937411193", "correo": "mataro@pneumaticsanchez.es", "responsable": "Rafael Sanchez Sierra", "tipo": "VL", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 41.53319, "lng": 2.42405},
+        {"pdv": "Y14001", "nombre": "Ballus S.A.", "provincia": "BARCELONA", "poblacion": "Berga", "direccion": "Carretera de Sant Fruitós, s/n", "telf": "938210128", "correo": "pneumatics@ballus.cat", "responsable": "Antonio Serasols", "tipo": "Mixto", "renting": "SI", "smr": "NO", "moto": "NO", "lat": 42.09472, "lng": 1.84987},
+        {"pdv": "Y14101", "nombre": "Joralfran Grup. S.L.", "provincia": "BARCELONA", "poblacion": "Igualada", "direccion": "Carrer França, nº 22, nau 2", "telf": "938068480", "correo": "igualada@joralfran.com", "responsable": "Albert Casanovas Grau", "tipo": "VL", "renting": "NO", "smr": "NO", "moto": "SI", "lat": 41.59128, "lng": 1.63167},
+        {"pdv": "Y14102", "nombre": "Joralfran Grup. S.L.", "provincia": "BARCELONA", "poblacion": "Martorell", "direccion": "Cr. Rvd. Marçal Martinez 2-A", "telf": "937754156", "correo": "martorell@joralfran.com", "responsable": "Albert Casanovas Grau", "tipo": "VL", "renting": "NO", "smr": "NO", "moto": "SI", "lat": 41.47662, "lng": 1.92139},
+        {"pdv": "Y14401", "nombre": "Pneumàtics Ferret Grimau S.L.", "provincia": "BARCELONA", "poblacion": "Olèrdola", "direccion": "Cr.Merlot nº 16 - Pol. Ind. Clot de Moja", "telf": "938173866", "correo": "info@pneumaticsferret.com", "responsable": "Dolors", "tipo": "Mixto", "renting": "SI", "smr": "SI", "moto": "SI", "lat": 41.33175, "lng": 1.68553},
+        {"pdv": "Y20201", "nombre": "Quicu Serveis", "provincia": "BARCELONA", "poblacion": "Santpedor", "direccion": "Cami de les Arenes, 10", "telf": "937935390", "correo": "quicuserveis@gmail.com", "responsable": "Montserrat / Quicu", "tipo": "Mixto", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 41.77926, "lng": 1.84478},
+        {"pdv": "Y21401", "nombre": "Pneumatics Vilanova", "provincia": "BARCELONA", "poblacion": "Vilanova del Cami", "direccion": "Calle Churruca, 22", "telf": "938063082", "correo": "pneumaticsvilanova@gmail.com", "responsable": "Alex / Marc", "tipo": "VL", "renting": "SI", "smr": "PDTE", "moto": "NO", "lat": 41.56938, "lng": 1.63885},
+        {"pdv": "Y23001", "nombre": "PNEUMATICS DALMAU, S.L.", "provincia": "BARCELONA", "poblacion": "Granollers", "direccion": "Carrer de Jordi Camp, 1", "telf": "938 49 16 22", "correo": "info@pneumaticsdalmau.com", "responsable": "Xavi / Rosa", "tipo": "VL", "renting": "SI", "smr": "NO", "moto": "NO", "lat": 41.6081, "lng": 2.27781},
+        {"pdv": "Y25601", "nombre": "Neumáticos Bellvitge", "provincia": "BARCELONA", "poblacion": "Hospitalet de Llobregat", "direccion": "Travesía Industrial, 145", "telf": "933361401", "correo": "neumaticosbellvitge@telefonica.net", "responsable": "Ana / Marta / Juan", "tipo": "VL", "renting": "SI", "smr": "NO", "moto": "NO", "lat": 41.35432, "lng": 2.02609},
+        {"pdv": "Y25701", "nombre": "Talleres Dorado", "provincia": "BARCELONA", "poblacion": "Viladecans", "direccion": "Carretera de Barcelona, 50", "telf": "936 377 857", "correo": "autodorado@hotmail.com", "responsable": "Manuel Dorado Gonzalez", "tipo": "VL", "renting": "SI", "smr": "NO", "moto": "NO", "lat": 41.32187, "lng": 2.02862},
+        {"pdv": "Y26201", "nombre": "Pneumàtics Solé", "provincia": "BARCELONA", "poblacion": "Sant Andreu de La Barca", "direccion": "Carretera Martorell 96, San Andreu de la barca", "telf": "936 53 08 67", "correo": "nsole@nsole.cat", "responsable": "Josep Maria Sole Moix", "tipo": "VL", "renting": "NO", "smr": "NO", "moto": "NO", "lat": 41.44641, "lng": 1.88538},
+        {"pdv": "Y27001", "nombre": "Pneumatics i Mecanica Osona S.L.", "provincia": "BARCELONA", "poblacion": "Vic", "direccion": "Travernoles, 20 (Pol. Ind. Malloles)", "telf": "621 42 91 03", "correo": "pimosonasl@gmail.com", "responsable": "Jordi Trulla Musach", "tipo": "Mixto", "renting": "-", "smr": "-", "moto": "-", "lat": 41.9312, "lng": 2.2531},
+        {"pdv": "Y04702", "nombre": "Neumaticos Sant Celoni", "provincia": "GIRONA", "poblacion": "Blanes", "direccion": "Ctra. de L' Estacio", "telf": "972355051", "correo": "pneumaticsblanes@yahoo.es", "responsable": "Jordi Rovira", "tipo": "Mixto", "renting": "NO", "smr": "NO", "moto": "NO", "lat": 41.67612, "lng": 2.77583},
+        {"pdv": "Y04801", "nombre": "Pneumatics Pou, S.L.", "provincia": "GIRONA", "poblacion": "Vilamalla", "direccion": "Pº Pont del Princep - Tramuntana, 33-34", "telf": "972525054", "correo": "info@pneumaticspou.com", "responsable": "Joel", "tipo": "Mixto", "renting": "SI", "smr": "SI", "moto": "SI", "lat": 42.23014, "lng": 2.96071},
+        {"pdv": "Y04803", "nombre": "Pneumatics Pou, S.L.", "provincia": "GIRONA", "poblacion": "Pont de molins", "direccion": "Cami del roure s/n", "telf": "628 10 02 13", "correo": "info@pneumaticspou.com", "responsable": "Joel", "tipo": "VI", "renting": "NO", "smr": "NO", "moto": "NO", "lat": 42.2592, "lng": 2.9284},
+        {"pdv": "Y04901", "nombre": "Pneumatics Farners", "provincia": "GIRONA", "poblacion": "Santa Coloma de Farners", "direccion": "Ctra. De Sils s/n (Pol. Can Simón)", "telf": "972840469", "correo": "pnefarners@grn.es", "responsable": "Jordi Vilardell Pelegrin", "tipo": "Mixto", "renting": "SI", "smr": "SI", "moto": "SI", "lat": 41.85177, "lng": 2.68414},
+        {"pdv": "Y12801", "nombre": "Pneumatics Perello S.L.", "provincia": "GIRONA", "poblacion": "Vilablareix", "direccion": "Mas Falgas S/N", "telf": "972240816", "correo": "facturacio@pneumaticsperello.com", "responsable": "Oscar / Susana / Yolanda", "tipo": "VL", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 41.95708, "lng": 2.80115},
+        {"pdv": "Y12802", "nombre": "Pneumatics Perello S.L.", "provincia": "GIRONA", "poblacion": "Vilablareix", "direccion": "C/ Raset 161", "telf": "972396108", "correo": "perello@pneumaticsperello.com", "responsable": "Oscar / Susana / Yolanda", "tipo": "VI", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 41.95568, "lng": 2.80255},
+        {"pdv": "Y14601", "nombre": "Talleres Subias SL", "provincia": "HUESCA", "poblacion": "Binefar", "direccion": "Almacellas, 87", "telf": "974428357", "correo": "neumaticos@subiastalleres.com", "responsable": "Pablo Subias Vidal", "tipo": "VI", "renting": "NO", "smr": "NO", "moto": "SI", "lat": 41.84237, "lng": 0.2993},
+        {"pdv": "Y14602", "nombre": "Talleres Subias SL", "provincia": "HUESCA", "poblacion": "Binefar", "direccion": "Almacellas, 77", "telf": "974428357", "correo": "neumaticos@subiastalleres.com", "responsable": "Pablo Subias Vidal", "tipo": "VL", "renting": "SI", "smr": "NO", "moto": "SI", "lat": 41.84237, "lng": 0.2993},
+        {"pdv": "Y14604", "nombre": "Talleres Subias SL", "provincia": "HUESCA", "poblacion": "Monzon", "direccion": "Valle Del Cinca, P.36 - Pol. Paules", "telf": "974415541", "correo": "neumaticos@subiastalleres.com", "responsable": "Pablo Subias Vidal", "tipo": "Mixto", "renting": "SI", "smr": "NO", "moto": "SI", "lat": 41.91917, "lng": 0.18813},
+        {"pdv": "Y23601", "nombre": "Talleres Pallas", "provincia": "HUESCA", "poblacion": "Sariñena", "direccion": "P.I. Sasoverde, P.II-5", "telf": "974 570 006", "correo": "info@neumaticospallas.com", "responsable": "Pablo Subias Vidal", "tipo": "Mixto", "renting": "NO", "smr": "NO", "moto": "NO", "lat": 41.80466, "lng": -0.15971},
+        {"pdv": "Y04201", "nombre": "Bordeta Diaz Subias", "provincia": "LERIDA", "poblacion": "Lleida", "direccion": "C/ Osca 9 - Baixos", "telf": "973213929", "correo": "lleida@diazsubias.com", "responsable": "Jose Miguel Diaz Subias", "tipo": "VL", "renting": "NO", "smr": "NO", "moto": "NO", "lat": 41.60259, "lng": 0.6417},
+        {"pdv": "Y04501", "nombre": "Neumaticos Diaz Subias", "provincia": "LERIDA", "poblacion": "Balaguer", "direccion": "C/ Urgel, 72", "telf": "973450101", "correo": "grupo@diazsubias.com", "responsable": "Santos Diaz Subias", "tipo": "VL", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 41.79196, "lng": 0.81341},
+        {"pdv": "Y04502", "nombre": "Neumaticos Diaz Subias", "provincia": "LERIDA", "poblacion": "Balaguer", "direccion": "Pol. Ind. Camp Llong, 4-8-6", "telf": "973445483", "correo": "balaguer@diazsubias.com", "responsable": "Santos Diaz Subias", "tipo": "Mixto", "renting": "NO", "smr": "NO", "moto": "NO", "lat": 41.77585, "lng": 0.82026},
+        {"pdv": "Y05301", "nombre": "Vulcanizados Diaz Subias", "provincia": "LERIDA", "poblacion": "Lleida", "direccion": "Pol. Ind. El Segre, parcela 9", "telf": "973202922", "correo": "lleida@diazsubias.com", "responsable": "Jose Miguel Diaz Subias", "tipo": "Mixto", "renting": "SI", "smr": "SI", "moto": "SI", "lat": 41.6176, "lng": 0.64971},
+        {"pdv": "Y11901", "nombre": "Vulcanizados Ibarz", "provincia": "LERIDA", "poblacion": "Agramunt", "direccion": "Ctra. Tarrega s/n", "telf": "973390734", "correo": "vendes@ibarz.cat", "responsable": "Roberto Ibarz Alzuria", "tipo": "Mixto", "renting": "SI", "smr": "NO", "moto": "SI", "lat": 41.78316, "lng": 1.09434},
+        {"pdv": "Y14603", "nombre": "Talleres Subias SL", "provincia": "LERIDA", "poblacion": "Almacellas", "direccion": "Mayor, 157", "telf": "973742173", "correo": "neumaticos@subiastalleres.com", "responsable": "Pablo Subias Vidal", "tipo": "Mixto", "renting": "SI", "smr": "NO", "moto": "NO", "lat": 41.72509, "lng": 0.44464},
+        {"pdv": "Y22201", "nombre": "Vulcanizados Morillo", "provincia": "LERIDA", "poblacion": "Alfarràs", "direccion": "Avinguda de Lleida, 75", "telf": "973 76 00 31", "correo": "administracion@vmorillo.com", "responsable": "Enric Morillo", "tipo": "Mixto", "renting": "SI", "smr": "NO", "moto": "NO", "lat": 41.82521, "lng": 0.56915},
+        {"pdv": "Y04101", "nombre": "Auto Vulcanizados Europa", "provincia": "TARRAGONA", "poblacion": "Aldea", "direccion": "Ctra. N-340, Km. 1088", "telf": "977450185", "correo": "aldea@aveuropa.com", "responsable": "Gema / Gerard", "tipo": "Mixto", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 40.75242, "lng": 0.63045},
+        {"pdv": "Y04102", "nombre": "Auto Vulcanizados Europa", "provincia": "TARRAGONA", "poblacion": "L'Ametlla de Mar", "direccion": "Ctra. N-340, Km. 1114", "telf": "977493612", "correo": "aldea@aveuropa.com", "responsable": "Gema / Gerard", "tipo": "Mixto", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 40.89652, "lng": 0.79364},
+        {"pdv": "Y04103", "nombre": "Auto Vulcanizados Europa", "provincia": "TARRAGONA", "poblacion": "Tortosa", "direccion": "Ctra. Valencia, 38-40", "telf": "977503585", "correo": "aldea@aveuropa.com", "responsable": "Gema / Gerard", "tipo": "VL", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 40.80815, "lng": 0.50867},
+        {"pdv": "Y19101", "nombre": "Neumáticos Ransanz", "provincia": "TARRAGONA", "poblacion": "Reus", "direccion": "Carrer de Joan Amades 16", "telf": "977757372", "correo": "ransanz@ransanz.net", "responsable": "Sergio Ransanz", "tipo": "Mixto", "renting": "SI", "smr": "NO", "moto": "NO", "lat": 41.14175, "lng": 1.10767},
+        {"pdv": "Y19102", "nombre": "Neumáticos Ransanz", "provincia": "TARRAGONA", "poblacion": "Vila-Seca", "direccion": "Avinguda de la Generalitat 67", "telf": "977376399", "correo": "ransanz@ransanz.net", "responsable": "Angel Ransanz", "tipo": "VL", "renting": "SI", "smr": "SI", "moto": "NO", "lat": 41.11909, "lng": 1.15125},
+        {"pdv": "Y19103", "nombre": "Neumáticos Ransanz", "provincia": "TARRAGONA", "poblacion": "Tarragona", "direccion": "Carrer del Sofre , s/n Nave 3, Parcela 131", "telf": "977552670", "correo": "ransanz@ransanz.net", "responsable": "Jose Luis Ransanz", "tipo": "Mixto", "renting": "SI", "smr": "NO", "moto": "NO", "lat": 41.13287, "lng": 1.22227},
+        {"pdv": "Y27101", "nombre": "Pneumàtics Ebre, SCP", "provincia": "TARRAGONA", "poblacion": "Mora D’ Ebre", "direccion": "Paseig San Antoni, 19", "telf": "977 40 33 14", "correo": "pneumaticsebre@gmail.com", "responsable": "Marc Domenech Margalef", "tipo": "Mixto", "renting": "NAN", "smr": "NAN", "moto": "NAN", "lat": 41.08876, "lng": 0.63834}
+    ];
+
+    // Iniciamos mapa Leaflet
+    var map = L.map('map-box').setView([41.6, 1.5], 7);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '&copy; OpenStreetMap contributors' }).addTo(map);
+
+    var markersGroup = L.layerGroup().addTo(map);
+    var listaDiv = document.getElementById('lista-fichas');
+    var selectDropdown = document.getElementById('provincia-select');
+
+    // Cargar selector de provincias sin duplicados
+    var provinciasUnicas = [...new Set(workshops.map(w => w.provincia))].sort();
+    provinciasUnicas.forEach(function(prov) {
+        var opt = document.createElement('option');
+        opt.value = prov;
+        opt.innerText = prov;
+        selectDropdown.appendChild(opt);
+    });
+
+    // Renderizado dinámico según el filtro
+    function renderizarContenido(filtroProvincia) {
+        listaDiv.innerHTML = "";
+        markersGroup.clearLayers();
+        var currentProv = "";
+        var currentGrid = null;
+        var bounds = [];
+
+        workshops.forEach(function(w) {
+            if (filtroProvincia !== "TODAS" && w.provincia !== filtroProvincia) return;
+
+            if (w.provincia !== currentProv) {
+                currentProv = w.provincia;
+                var sect = document.createElement('div');
+                sect.className = 'province-section';
+                sect.style.display = 'block';
+                
+                var title = document.createElement('div');
+                title.className = 'province-title';
+                title.innerText = currentProv;
+                sect.appendChild(title);
+                
+                currentGrid = document.createElement('div');
+                currentGrid.className = 'cards-grid';
+                sect.appendChild(currentGrid);
+                listaDiv.appendChild(sect);
+            }
+
+            var bRenting = w.renting === 'SI' ? 'badge-si' : (w.renting.includes('PDT') ? 'badge-pdte' : 'badge-no');
+            var bSmr = w.smr === 'SI' ? 'badge-si' : (w.smr.includes('PDT') ? 'badge-pdte' : 'badge-no');
+            var bMoto = w.moto === 'SI' ? 'badge-si' : (w.moto.includes('PDT') ? 'badge-pdte' : 'badge-no');
+            
+            // Generación de links automáticos
+            var mapsUrl = `https://www.google.com/maps/search/?api=1&query=${w.lat},${w.lng}`;
+            var googleSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(w.nombre + ' ' + w.poblacion + ' Euromaster ' + w.pdv)}`;
+
+            var cardInnerHtml = `
+                <div class="card-header">
+                    <span class="card-title">${w.nombre}</span>
+                    <span class="card-code">${w.pdv}</span>
+                </div>
+                <div class="info-label">👤 Responsable del Centro</div>
+                <div class="info-value" style="font-weight:bold; color:#0f4c81; margin-bottom:8px;">${w.responsable}</div>
+                
+                <div class="info-label">📞 Contacto</div>
+                <div class="info-value">Tel: ${w.telf}<br>Email: ${w.correo}</div>
+                
+                <div class="info-label">📍 Dirección</div>
+                <div class="info-value">${w.direccion}, ${w.poblacion}</div>
+
+                <div class="info-label">🔗 Accesos Rápidos</div>
+                <div class="links-container">
+                    <a class="map-link" href="${mapsUrl}" target="_blank">🗺️ Google Maps</a>
+                    <a class="map-link" href="${googleSearchUrl}" target="_blank">🔍 Buscar en Google</a>
+                </div>
+                
+                <div style="margin-top: 12px; padding-top: 8px; border-top: 1px dashed #e2e8f0;">
+                    <span class="badge badge-tipo">${w.tipo}</span>
+                    <span class="badge ${bRenting}">Renting: ${w.renting}</span>
+                    <span class="badge ${bSmr}">SMR: ${w.smr}</span>
+                    <span class="badge ${bMoto}">Moto: ${w.moto}</span>
+                </div>
+            `;
+
+            var cardDiv = document.createElement('div');
+            cardDiv.className = 'card';
+            cardDiv.id = 'card-' + w.pdv;
+            cardDiv.innerHTML = cardInnerHtml;
+            currentGrid.appendChild(cardDiv);
+
+            if (w.lat && w.lng) {
+                var marker = L.marker([w.lat, w.lng]);
+                marker.bindPopup(`<div style="width:100%;">${cardInnerHtml}</div>`);
+                markersGroup.addLayer(marker);
+                bounds.push([w.lat, w.lng]);
+                
+                marker.on('click', function() {
+                    var cardElement = document.getElementById('card-' + w.pdv);
+                    if(cardElement) {
+                        cardElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        cardElement.style.border = "2px solid #ffbc00";
+                        setTimeout(() => { cardElement.style.border = "1px solid #e2e8f0"; }, 2500);
+                    }
+                });
+            }
+        });
+
+        if (bounds.length > 0) {
+            map.fitBounds(bounds, { padding: [40, 40] });
+        }
+    }
+
+    function filtrarProvincia() {
+        renderizarContenido(selectDropdown.value);
+    }
+
+    // Inicializamos mostrando todos los centros
+    renderizarContenido("TODAS");
+</script>
+</body>
+</html>
